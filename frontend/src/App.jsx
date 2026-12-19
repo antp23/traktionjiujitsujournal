@@ -12,7 +12,7 @@ import TechniqueDetail from "./pages/TechniqueDetail";
 import Rolls from "./pages/Rolls";
 import Progress from "./pages/Progress";
 import Notes from "./pages/Notes";
-// Oura recovery view is hidden (kept in pages/Recovery.jsx so it can be restored).
+import Recovery from "./pages/Recovery";
 import HeartRate from "./pages/HeartRate";
 import Login from "./pages/Login";
 import JoinWorkspace from "./pages/JoinWorkspace";
@@ -60,7 +60,7 @@ function ProtectedApp() {
         <Route path="/team" element={<TeamWorkspace />} />
         <Route path="/notes" element={<Notes />} />
         <Route path="/inbox" element={<SharedInbox />} />
-        <Route path="/recovery" element={<HeartRate />} />
+        <Route path="/recovery" element={<Recovery />} />
         <Route path="/heart-rate" element={<HeartRate />} />
         <Route path="/join" element={<JoinWorkspace />} />
         <Route path="/onboarding" element={<Onboarding />} />

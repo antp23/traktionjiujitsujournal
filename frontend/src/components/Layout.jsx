@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { getCurrentRank } from "../lib/api";
 import { useAuth } from "../lib/authContext";
 import {
+  Activity,
   BookOpen,
   Building2,
   Calendar,
@@ -29,6 +30,7 @@ const nav = [
   { to: "/notes", label: "Notes", icon: StickyNote },
   { to: "/inbox", label: "Coach Inbox", icon: Inbox },
   { to: "/heart-rate", label: "Heart Rate", icon: HeartPulse },
+  { to: "/recovery", label: "Recovery", icon: Activity },
 ];
 
 function BeltMark({ rank }) {
