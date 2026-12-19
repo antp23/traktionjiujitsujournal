@@ -1,7 +1,7 @@
 """HTTP layer: one module per resource, all registered via `all_routers`."""
 from app.api import (
     auth, coaches, dashboard, goals, notes, oura, parse, rank, rolls,
-    sessions, sharing, techniques, whatsapp, workspaces,
+    sessions, sharing, techniques, weight, whatsapp, workspaces,
 )
 
 all_routers = [
@@ -19,4 +19,5 @@ all_routers = [
     sharing.router,
     whatsapp.router,
     dashboard.router,
+    weight.router,
 ]

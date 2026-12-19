@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
-import { Activity, Clock, Heart, HeartPulse, Lightbulb, Moon } from "lucide-react";
-import { getOuraData, getOuraStatus, getSessions } from "../lib/api";
+import { Activity, Clock, Heart, HeartPulse, Lightbulb, Moon, Scale } from "lucide-react";
+import { getOuraData, getOuraStatus, getSessions, getWeight } from "../lib/api";
 import { useAsyncData } from "../hooks/useAsyncData";
 import LoadingSpinner from "../components/LoadingSpinner";
+import WeightPanel, { WeightTrendChart } from "../components/WeightPanel";
 import { ZONES, formatZoneTime } from "../lib/heartRate";
 import {
   TYPE_GROUPS,
@@ -20,6 +21,13 @@ import {
   volumeStats,
   weeklyVolume,
 } from "../lib/insights";
+import {
+  fmtDelta,
+  fmtLbs,
+  movingAverage7,
+  weightInWindow,
+  weightStats,
+} from "../lib/weight";
 
 const CARD = "bg-white rounded-2xl p-5 border border-gray-100 shadow-sm";
 
@@ -280,6 +288,7 @@ function buildTakeaways({ days, volume, exertion, recovery, compare, ouraConnect
 
 export default function Insights() {
   const [days, setDays] = useState(30);
+  const [weightPanelOpen, setWeightPanelOpen] = useState(false);
 
   const loader = useCallback(async () => {
     const [sessionsRes, statusRes] = await Promise.all([
@@ -296,13 +305,23 @@ export default function Insights() {
         oura = [];
       }
     }
+    let weight = [];
+    let weightUnavailable = false;
+    try {
+      const w = await getWeight({ days: "all" });
+      weight = Array.isArray(w.data?.entries) ? w.data.entries : [];
+    } catch {
+      weightUnavailable = true;
+    }
     return {
       sessions: Array.isArray(sessionsRes.data) ? sessionsRes.data : [],
       ouraConnected: connected,
       oura,
+      weight,
+      weightUnavailable,
     };
   }, []);
-  const { data, loading, error } = useAsyncData(loader, { fallbackError: "Failed to load insights" });
+  const { data, loading, error, setData } = useAsyncData(loader, { fallbackError: "Failed to load insights" });
 
   const computed = useMemo(() => {
     if (!data) return null;
@@ -319,13 +338,39 @@ export default function Insights() {
       days, volume, exertion, recovery, compare,
       ouraConnected: data.ouraConnected, hrSessions: exertion.sessions,
     });
-    return { inWindow, ouraRows, volume, exertion, recovery, compare, weeks, trainedDates, takeaways };
+    const weightWindow = weightInWindow(data.weight, days);
+    const weight = weightStats(weightWindow);
+    const weightMa = weightWindow.length >= 3 ? movingAverage7(weightWindow) : null;
+    const allWeight = (data.weight || []).slice().sort((a, b) => (a.recorded_at < b.recorded_at ? -1 : 1));
+    const latestOverall = allWeight.length ? allWeight[allWeight.length - 1] : null;
+    return {
+      inWindow, ouraRows, volume, exertion, recovery, compare, weeks, trainedDates, takeaways,
+      weightWindow, weight, weightMa, allWeight, latestOverall,
+    };
   }, [data, days]);
 
   if (loading) return <LoadingSpinner />;
   if (error) return <div className="bg-red-50 border border-red-200 text-red-600 p-4 rounded-xl text-center">{error}</div>;
 
   const { ouraRows, volume, exertion, recovery, compare, weeks, trainedDates, takeaways } = computed;
+  const { weightWindow, weight, weightMa, allWeight, latestOverall } = computed;
+  const weightUnavailable = !!data.weightUnavailable;
+  const refreshWeight = async () => {
+    try {
+      const w = await getWeight({ days: "all" });
+      setData((prev) => ({
+        ...prev,
+        weight: Array.isArray(w.data?.entries) ? w.data.entries : [],
+        weightUnavailable: false,
+      }));
+    } catch {
+      /* keep the current view; the panel shows its own error */
+    }
+  };
+  const openWeightPanel = () => {
+    setWeightPanelOpen(true);
+    setTimeout(() => document.getElementById("weight-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+  };
   const ouraConnected = data.ouraConnected;
 
   return (
@@ -333,7 +378,7 @@ export default function Insights() {
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Insights</h1>
-          <p className="text-sm text-gray-400 mt-0.5">Training volume, Whoop heart rate, and Oura recovery at a glance.</p>
+          <p className="text-sm text-gray-400 mt-0.5">Training volume, Whoop heart rate, Oura recovery, and weight at a glance.</p>
         </div>
         <div className="flex gap-1 bg-gray-100 rounded-lg p-1" role="tablist" aria-label="Timeframe">
           {WINDOWS.map((w) => (
@@ -346,7 +391,7 @@ export default function Insights() {
       </div>
 
       {/* KPI cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         <KpiCard icon={Clock} title="Mat Volume">
           <Big value={fmtHours(volume.hours)} unit={`last ${days} days`} />
           <div className="grid grid-cols-3 gap-2 mt-1">
@@ -431,6 +476,34 @@ export default function Insights() {
             </p>
           )}
         </KpiCard>
+
+        <KpiCard icon={Scale} title="Weight" iconColor="text-sky-500">
+          {weightUnavailable ? (
+            <p className="text-sm text-gray-500">Weight data isn&apos;t available right now.</p>
+          ) : weight.count > 0 ? (
+            <>
+              <Big value={fmtLbs(weight.latestLbs)} unit="lb latest" />
+              <div className="grid grid-cols-3 gap-2 mt-1">
+                <Mini label={`change · ${days}D`} value={fmtDelta(weight.changeLbs)} />
+                <Mini label="7-day avg" value={weight.avg7d != null ? `${fmtLbs(weight.avg7d)} lb` : "--"} />
+                <Mini label="Body fat" value={weight.bodyFat != null ? `${fmtLbs(weight.bodyFat)}%` : "--"} />
+              </div>
+              <p className="text-xs text-gray-400">
+                {weight.count} weigh-in{weight.count === 1 ? "" : "s"} in the last {days} days
+              </p>
+            </>
+          ) : (
+            <div className="text-sm text-gray-500">
+              <p className="font-medium text-gray-700">No weigh-ins yet</p>
+              <p className="text-xs text-gray-400 mt-1">
+                {latestOverall
+                  ? `Last weigh-in was ${fmtLbs(latestOverall.weight_lbs)} lb on ${format(parseISO(latestOverall.recorded_at), "MMM d")}, outside this window.`
+                  : "Log a weigh-in or import your VeSync / Apple Health data."}
+              </p>
+              <button type="button" onClick={openWeightPanel} className="inline-block mt-2 text-sm text-purple-600 hover:text-purple-700 font-medium">Log weight →</button>
+            </div>
+          )}
+        </KpiCard>
       </div>
 
       {/* Volume trend */}
@@ -508,6 +581,34 @@ export default function Insights() {
         )}
       </div>
 
+      {/* Weight trend */}
+      <div className={CARD}>
+        <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
+          <h2 className="text-sm font-semibold text-gray-800 flex items-center gap-2"><Scale className="w-4 h-4 text-sky-500" /> Weight trend</h2>
+          {weight.count > 0 && (
+            <Legend items={[
+              { label: "Weight", color: "#0ea5e9", line: true },
+              ...(weightMa ? [{ label: "7-day avg", color: "#0369a1", line: true }] : []),
+            ]} />
+          )}
+        </div>
+        {weightUnavailable ? (
+          <EmptyNote>Weight data isn&apos;t available right now.</EmptyNote>
+        ) : weight.count > 0 ? (
+          <>
+            <WeightTrendChart entries={weightWindow} ma={weightMa} />
+            <p className="text-xs text-gray-400 mt-1">
+              Low {fmtLbs(weight.minLbs)} lb · high {fmtLbs(weight.maxLbs)} lb in the last {days} days.
+            </p>
+          </>
+        ) : (
+          <EmptyNote>
+            No weigh-ins in this window.{" "}
+            <button type="button" onClick={openWeightPanel} className="text-purple-600 hover:text-purple-700 font-medium">Log or import weight</button>
+          </EmptyNote>
+        )}
+      </div>
+
       {/* Takeaways */}
       <div className={CARD}>
         <h2 className="text-sm font-semibold text-gray-800 flex items-center gap-2 mb-3"><Lightbulb className="w-4 h-4 text-amber-500" /> Quick takeaways</h2>
@@ -520,6 +621,12 @@ export default function Insights() {
           ))}
         </ul>
       </div>
+      <WeightPanel
+        entries={allWeight}
+        onChanged={refreshWeight}
+        open={weightPanelOpen}
+        onToggle={() => setWeightPanelOpen((v) => !v)}
+      />
     </div>
   );
 }

@@ -97,3 +97,39 @@ def ensure_session_hr_columns(engine: Engine) -> None:
                     f"ALTER TABLE sessions ADD COLUMN {name} {sql_type}"
                 )
         connection.commit()
+
+
+def ensure_weight_entries_table(engine: Engine) -> None:
+    """Create the weight_entries table and its indexes if they are missing."""
+    if engine.dialect.name != "sqlite":
+        return
+    with engine.connect() as connection:
+        connection.exec_driver_sql(
+            """
+            CREATE TABLE IF NOT EXISTS weight_entries (
+                id VARCHAR NOT NULL PRIMARY KEY,
+                owner_user_id VARCHAR,
+                recorded_at VARCHAR NOT NULL,
+                weight_lbs FLOAT NOT NULL,
+                body_fat_pct FLOAT,
+                bmi FLOAT,
+                source VARCHAR NOT NULL DEFAULT 'manual',
+                note TEXT,
+                created_at DATETIME NOT NULL,
+                updated_at DATETIME NOT NULL
+            )
+            """
+        )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_weight_entries_recorded_at "
+            "ON weight_entries (recorded_at)"
+        )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_weight_entries_owner_user_id "
+            "ON weight_entries (owner_user_id)"
+        )
+        connection.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_weight_entries_owner_recorded_source "
+            "ON weight_entries (owner_user_id, recorded_at, source)"
+        )
+        connection.commit()

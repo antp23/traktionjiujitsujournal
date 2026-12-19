@@ -119,3 +119,9 @@ export const ouraConnectUrl = () => `${API_BASE_URL}/oura/auth`;
 
 // Quick Log
 export const parseQuickLog = (text) => api.post("/parse", { text });
+
+// Weight (smart scale / Apple Health / CSV import / manual)
+export const getWeight = (params) => api.get("/weight", { params });
+export const createWeight = (data) => api.post("/weight", data);
+export const saveWeightBulk = (entries) => api.post("/weight/bulk", { entries });
+export const deleteWeight = (id) => api.delete(`/weight/${id}`);
