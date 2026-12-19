@@ -9,6 +9,7 @@ import {
   Calendar,
   HeartPulse,
   Inbox,
+  Lightbulb,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -29,6 +30,7 @@ const nav = [
   { to: "/goals", label: "Goals", icon: Target },
   { to: "/notes", label: "Notes", icon: StickyNote },
   { to: "/inbox", label: "Coach Inbox", icon: Inbox },
+  { to: "/insights", label: "Insights", icon: Lightbulb },
   { to: "/heart-rate", label: "Heart Rate", icon: HeartPulse },
   { to: "/recovery", label: "Recovery", icon: Activity },
 ];
