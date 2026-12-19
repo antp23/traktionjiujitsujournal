@@ -396,3 +396,23 @@ class OuraDaily(Base):
     temperature_deviation = Column(String, nullable=True)
     raw = Column(Text, nullable=True)
     synced_at = Column(DateTime, default=datetime.utcnow)
+
+
+# ── Weight (smart-scale weigh-ins: VeSync via Apple Health, CSV import, manual) ─
+
+class WeightEntry(Base):
+    __tablename__ = "weight_entries"
+
+    id = Column(String, primary_key=True, default=new_uuid)
+    # Scoped per account like sessions. Nullable only for parity with the
+    # pre-auth journal tables; every row written through /weight sets it.
+    owner_user_id = Column(String, ForeignKey("users.user_id"), nullable=True, index=True)
+    # Normalized wall-clock minute, "YYYY-MM-DDTHH:MM" (no offset).
+    recorded_at = Column(String, nullable=False, index=True)
+    weight_lbs = Column(Float, nullable=False)
+    body_fat_pct = Column(Float, nullable=True)
+    bmi = Column(Float, nullable=True)
+    source = Column(String, nullable=False, default="manual")
+    note = Column(Text, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)

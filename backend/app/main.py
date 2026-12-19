@@ -28,6 +28,7 @@ SESSION_AUTH_PREFIXES = (
     "/rank",
     "/parse",
     "/dashboard",
+    "/weight",
 )
 
 
@@ -42,6 +43,7 @@ async def _lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     migrations.ensure_backfilled_columns(engine)
     migrations.ensure_session_hr_columns(engine)
+    migrations.ensure_weight_entries_table(engine)
     yield
 
 

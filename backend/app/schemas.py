@@ -525,3 +525,62 @@ class ApiKeyResponse(BaseModel):
 
 class ApiKeyCreateResponse(ApiKeyResponse):
     api_key: str
+
+# ── Weight ───────────────────────────────────────────────────────────────────
+
+class WeightEntryWrite(BaseModel):
+    """One weigh-in. Give weight_lbs, or weight_kg (converted to lbs)."""
+    recorded_at: Optional[str] = Field(
+        default=None, max_length=64,
+        description="ISO-8601 timestamp or YYYY-MM-DD. Defaults to now (UTC).",
+    )
+    weight_lbs: Optional[float] = None
+    weight_kg: Optional[float] = None
+    body_fat_pct: Optional[float] = Field(default=None, ge=0, le=80)
+    bmi: Optional[float] = Field(default=None, gt=0, le=200)
+    source: str = Field(default="manual", max_length=40)
+    note: Optional[str] = Field(default=None, max_length=500)
+
+
+class WeightBulkWrite(BaseModel):
+    entries: List[WeightEntryWrite] = Field(max_length=5000)
+
+
+class WeightEntryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    recorded_at: str
+    weight_lbs: float
+    body_fat_pct: Optional[float] = None
+    bmi: Optional[float] = None
+    source: str
+    note: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class WeightUpsertResponse(WeightEntryResponse):
+    created: bool
+
+
+class WeightSummary(BaseModel):
+    latest_lbs: Optional[float] = None
+    latest_recorded_at: Optional[str] = None
+    latest_body_fat_pct: Optional[float] = None
+    latest_bmi: Optional[float] = None
+    change_lbs: Optional[float] = None
+    avg_7d_lbs: Optional[float] = None
+    min_lbs: Optional[float] = None
+    max_lbs: Optional[float] = None
+    count: int = 0
+
+
+class WeightListResponse(BaseModel):
+    entries: List[WeightEntryResponse]
+    summary: WeightSummary
+
+
+class WeightBulkResponse(BaseModel):
+    inserted: int
+    updated: int
+    total: int
