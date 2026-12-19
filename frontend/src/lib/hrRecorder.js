@@ -5,7 +5,9 @@
 import {
   DEFAULT_MAX_HR,
   HR_MEASUREMENT,
+  HR_MEASUREMENT_UUID,
   HR_SERVICE,
+  HR_SERVICE_UUID,
   RECORDING_STORAGE_KEY,
   clearStored,
   isWebBluetoothAvailable,
@@ -131,14 +133,86 @@ function onMeasurement(event) {
   }));
 }
 
+class StepError extends Error {
+  constructor(step, cause) {
+    super(describeError(cause));
+    this.step = step;
+    this.cause = cause;
+    this.name = cause?.name || "Error";
+  }
+}
+
+function describeError(e) {
+  if (e instanceof StepError) return e.message;
+  return e?.message || (typeof e === "string" ? e : "") || (e ? String(e) : "")
+    || "Could not connect to the heart rate monitor.";
+}
+
+function isCancelled(e) {
+  const cause = e instanceof StepError ? e.cause : e;
+  return cause?.name === "NotFoundError" || /cancel/i.test(describeError(cause));
+}
+
+async function step(name, fn) {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof StepError) throw e;
+    throw new StepError(name, e);
+  }
+}
+
+/** Try the short Bluetooth name first, then the full 128-bit UUID. */
+async function withUuidFallback(primary, fallback, fn) {
+  try {
+    return await fn(primary);
+  } catch (first) {
+    try {
+      return await fn(fallback);
+    } catch {
+      throw first;
+    }
+  }
+}
+
 async function subscribeToDevice(dev) {
-  const server = dev.gatt.connected ? dev.gatt : await dev.gatt.connect();
-  const service = await server.getPrimaryService(HR_SERVICE);
-  const characteristic = await service.getCharacteristic(HR_MEASUREMENT);
-  characteristic.removeEventListener("characteristicvaluechanged", onMeasurement);
-  characteristic.addEventListener("characteristicvaluechanged", onMeasurement);
-  await characteristic.startNotifications();
+  if (!dev?.gatt) throw new StepError("GATT connect", new Error("This device has no GATT server."));
+  const server = dev.gatt.connected
+    ? dev.gatt
+    : await step("GATT connect", () => dev.gatt.connect());
+  const service = await step("heart rate service", () =>
+    withUuidFallback(HR_SERVICE, HR_SERVICE_UUID, (uuid) => server.getPrimaryService(uuid)));
+  const characteristic = await step("heart rate characteristic", () =>
+    withUuidFallback(HR_MEASUREMENT, HR_MEASUREMENT_UUID, (uuid) => service.getCharacteristic(uuid)));
+  await step("notifications", async () => {
+    characteristic.removeEventListener("characteristicvaluechanged", onMeasurement);
+    characteristic.addEventListener("characteristicvaluechanged", onMeasurement);
+    await characteristic.startNotifications();
+  });
   setState({ status: "connected", error: "" });
+}
+
+const OPTIONAL_SERVICES = [HR_SERVICE, HR_SERVICE_UUID];
+
+async function requestMonitor() {
+  try {
+    return await navigator.bluetooth.requestDevice({
+      filters: [{ services: [HR_SERVICE] }, { namePrefix: "WHOOP" }],
+      optionalServices: OPTIONAL_SERVICES,
+    });
+  } catch (e) {
+    if (isCancelled(e)) throw e;
+    // Some browsers (e.g. Bluefy) reject service/name filters; show every device instead.
+    try {
+      return await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: OPTIONAL_SERVICES,
+      });
+    } catch (e2) {
+      if (isCancelled(e2)) throw e2;
+      throw new StepError("device picker", e2);
+    }
+  }
 }
 
 function scheduleReconnect() {
@@ -191,10 +265,7 @@ export async function connectMonitor({ pick = false } = {}) {
     let dev = pick ? null : device;
     if (!dev && !pick) dev = await findKnownDevice();
     if (!dev) {
-      dev = await navigator.bluetooth.requestDevice({
-        filters: [{ services: [HR_SERVICE] }],
-        optionalServices: [HR_SERVICE],
-      });
+      dev = await step("device picker", () => requestMonitor());
     }
     attachDevice(dev);
     wantConnection = true;
@@ -208,8 +279,10 @@ export async function connectMonitor({ pick = false } = {}) {
   } catch (e) {
     wantConnection = false;
     setState({ status: "idle" });
-    if (e?.name !== "NotFoundError") {
-      setState({ error: e?.message || "Could not connect to the heart rate monitor." });
+    if (!isCancelled(e)) {
+      const stepName = e instanceof StepError ? e.step : "connect";
+      const name = e?.name && e.name !== "Error" ? " (" + e.name + ")" : "";
+      setState({ error: 'Could not connect to the heart rate monitor at step "' + stepName + '": ' + describeError(e) + name });
     }
     return null;
   }
