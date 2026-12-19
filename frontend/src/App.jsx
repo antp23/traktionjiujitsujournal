@@ -14,6 +14,7 @@ import Progress from "./pages/Progress";
 import Notes from "./pages/Notes";
 import Recovery from "./pages/Recovery";
 import HeartRate from "./pages/HeartRate";
+import Insights from "./pages/Insights";
 import Login from "./pages/Login";
 import JoinWorkspace from "./pages/JoinWorkspace";
 import Onboarding from "./pages/Onboarding";
@@ -62,6 +63,7 @@ function ProtectedApp() {
         <Route path="/inbox" element={<SharedInbox />} />
         <Route path="/recovery" element={<Recovery />} />
         <Route path="/heart-rate" element={<HeartRate />} />
+        <Route path="/insights" element={<Insights />} />
         <Route path="/join" element={<JoinWorkspace />} />
         <Route path="/onboarding" element={<Onboarding />} />
         <Route path="*" element={<Navigate to="/" replace />} />
