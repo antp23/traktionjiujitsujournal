@@ -1,8 +1,12 @@
 // Bluetooth SIG Heart Rate Profile helpers (service 0x180D, characteristic 0x2A37).
 // Pure functions so the packet parsing and stats math stay easy to reason about.
 
-export const HR_SERVICE = 0x180d;
-export const HR_MEASUREMENT = 0x2a37;
+// String UUIDs (short names first, then full 128-bit). Some Web Bluetooth
+// implementations, notably Bluefy on iOS, mishandle numeric 16-bit UUIDs.
+export const HR_SERVICE = "heart_rate";
+export const HR_SERVICE_UUID = "0000180d-0000-1000-8000-00805f9b34fb";
+export const HR_MEASUREMENT = "heart_rate_measurement";
+export const HR_MEASUREMENT_UUID = "00002a37-0000-1000-8000-00805f9b34fb";
 
 export const DEFAULT_MAX_HR = 190;
 export const MAX_HR_STORAGE_KEY = "bjj_hr_max_hr";
