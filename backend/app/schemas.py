@@ -5,7 +5,7 @@ import datetime as dt
 from datetime import date, datetime
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 SessionType = Literal["gi", "no-gi", "open_mat", "drilling", "competition_prep"]
 GiNogi = Literal["gi", "no-gi", "no_gi", "both"]
@@ -53,10 +53,55 @@ class SessionUpdate(BaseModel):
     attended: Optional[bool] = None
 
 
-class SessionResponse(SessionBase):
+class SessionHeartRateFields(BaseModel):
+    """Optional heart-rate summary attached to a session."""
+    hr_avg: Optional[float] = None
+    hr_max: Optional[int] = None
+    hr_min: Optional[int] = None
+    hr_duration_seconds: Optional[int] = None
+    hr_zones_json: Optional[dict] = None
+    hrv_rmssd_ms: Optional[float] = None
+    hr_source: Optional[str] = None
+    hr_device_name: Optional[str] = None
+    hr_max_hr: Optional[int] = None
+    hr_recorded_at: Optional[datetime] = None
+
+
+class SessionResponse(SessionHeartRateFields, SessionBase):
     model_config = ConfigDict(from_attributes=True)
     session_id: str
     created_at: datetime
+
+
+HR_ZONE_KEYS = ("zone1", "zone2", "zone3", "zone4", "zone5")
+
+
+class SessionHeartRateWrite(BaseModel):
+    """Body for PUT /sessions/{id}/heart-rate. Replaces the stored summary."""
+    hr_avg: float = Field(ge=20, le=260)
+    hr_max: int = Field(ge=20, le=260)
+    hr_min: int = Field(ge=20, le=260)
+    hr_duration_seconds: int = Field(ge=0, le=24 * 3600)
+    hr_zones_json: Optional[dict] = None
+    hrv_rmssd_ms: Optional[float] = Field(default=None, ge=0, le=1000)
+    hr_source: str = Field(default="whoop_ble", max_length=40)
+    hr_device_name: Optional[str] = Field(default=None, max_length=120)
+    hr_max_hr: Optional[int] = Field(default=None, ge=80, le=240)
+    hr_recorded_at: Optional[datetime] = None
+
+    @field_validator("hr_zones_json")
+    @classmethod
+    def _zones(cls, value):
+        if value is None:
+            return None
+        cleaned = {}
+        for key, seconds in value.items():
+            if key not in HR_ZONE_KEYS:
+                raise ValueError(f"unknown zone {key!r}; expected zone1..zone5")
+            if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or seconds < 0:
+                raise ValueError(f"{key} must be a non-negative number of seconds")
+            cleaned[key] = int(round(seconds))
+        return cleaned
 
 
 # ── Technique ────────────────────────────────────────────────────────────────

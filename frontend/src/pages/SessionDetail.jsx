@@ -4,6 +4,7 @@ import { getSession, deleteSession, getRolls, createRoll } from "../lib/api";
 import LoadingSpinner from "../components/LoadingSpinner";
 import Badge from "../components/Badge";
 import ConfirmModal from "../components/ConfirmModal";
+import SessionHeartRateCard from "../components/SessionHeartRateCard";
 import { format, parseISO } from "date-fns";
 import { Edit, Trash2, Plus, Clock, MapPin, User, Zap, RotateCcw } from "lucide-react";
 
@@ -141,6 +142,9 @@ export default function SessionDetail() {
           <p className="text-gray-800 text-sm whitespace-pre-wrap leading-relaxed">{session.notes}</p>
         </div>
       )}
+
+      {/* Heart rate */}
+      <SessionHeartRateCard session={session} />
 
       {/* Rolls section */}
       <div>

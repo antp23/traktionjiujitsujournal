@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime
 
 from sqlalchemy import (
-    JSON, Boolean, Column, Date, DateTime, ForeignKey, Integer, String, Text,
+    JSON, Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, String, Text,
 )
 from sqlalchemy.orm import relationship
 
@@ -34,6 +34,19 @@ class Session(Base):
     rounds_rolled = Column(Integer, nullable=True)
     attended = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+    # Heart-rate summary recorded from a Bluetooth HR monitor (e.g. Whoop 4.0
+    # Heart Rate Broadcast). All nullable so pre-existing rows stay valid.
+    hr_avg = Column(Float, nullable=True)
+    hr_max = Column(Integer, nullable=True)
+    hr_min = Column(Integer, nullable=True)
+    hr_duration_seconds = Column(Integer, nullable=True)
+    hr_zones_json = Column(JSON, nullable=True)  # {"zone1": seconds, ... "zone5": seconds}
+    hrv_rmssd_ms = Column(Float, nullable=True)
+    hr_source = Column(String, nullable=True)  # e.g. "whoop_ble"
+    hr_device_name = Column(String, nullable=True)
+    hr_max_hr = Column(Integer, nullable=True)  # max HR used for the zone split
+    hr_recorded_at = Column(DateTime, nullable=True)
 
     rolls = relationship("RollLog", back_populates="session", cascade="all, delete-orphan")
     session_techniques = relationship(

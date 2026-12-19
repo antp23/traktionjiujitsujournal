@@ -5,7 +5,7 @@ import { useAsyncData } from '../hooks/useAsyncData';
 import LoadingSpinner from '../components/LoadingSpinner';
 import Badge from '../components/Badge';
 import { motion } from 'framer-motion';
-import { Calendar, Clock, ChevronRight, Plus } from 'lucide-react';
+import { Calendar, Clock, ChevronRight, Heart, Plus } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 
 const TYPES = ['all', 'gi', 'no-gi', 'open_mat', 'drilling', 'competition_prep'];
@@ -34,12 +34,20 @@ export default function Sessions() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900">Sessions</h1>
+        <div className="flex items-center gap-2">
+        <button
+          onClick={() => navigate('/heart-rate')}
+          className="flex items-center gap-2 bg-white border border-red-200 text-red-500 hover:bg-red-50 text-sm font-medium px-3 py-2 rounded-lg transition-colors"
+        >
+          <Heart className="w-4 h-4" /> Record HR
+        </button>
         <button
           onClick={() => navigate('/sessions/new')}
           className="flex items-center gap-2 bg-purple-600 hover:bg-purple-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
         >
           <Plus className="w-4 h-4" /> Log Session
         </button>
+        </div>
       </div>
 
       {/* Stats strip */}
@@ -116,6 +124,12 @@ export default function Sessions() {
                         <span className="flex items-center gap-1">
                           <Clock className="w-3 h-3" />
                           {session.duration_minutes}m
+                        </span>
+                      )}
+                      {session.hr_avg != null && (
+                        <span className="flex items-center gap-1 text-red-400">
+                          <Heart className="w-3 h-3" />
+                          {Math.round(session.hr_avg)} avg
                         </span>
                       )}
                       {session.partners?.length > 0 && (
