@@ -84,6 +84,7 @@ textarea::placeholder {
   flex-direction: column;
   width: 244px;
   height: 100vh;
+  overflow-y: auto;
   background: var(--ink);
   color: var(--paper-soft);
   border-right: 1px solid #11110f;
@@ -155,7 +156,7 @@ textarea::placeholder {
 .belt-black { background: #090908; }
 
 .sidebar-nav {
-  flex: 1;
+  flex: 1 0 auto;
   padding: 16px 10px;
   display: flex;
   flex-direction: column;
@@ -193,6 +194,7 @@ textarea::placeholder {
 }
 
 .sidebar-footer {
+  margin-top: auto;
   padding: 16px 18px 20px;
   border-top: 1px solid rgba(244, 241, 234, 0.1);
 }
