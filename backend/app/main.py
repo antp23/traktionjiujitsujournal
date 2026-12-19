@@ -41,6 +41,7 @@ def _api_key_required(path: str) -> bool:
 async def _lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     migrations.ensure_backfilled_columns(engine)
+    migrations.ensure_session_hr_columns(engine)
     yield
 
 

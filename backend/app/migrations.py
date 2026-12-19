@@ -66,3 +66,34 @@ def ensure_backfilled_columns(engine: Engine) -> None:
                 """
             )
             connection.commit()
+
+
+# Heart-rate summary columns on sessions (Whoop / BLE HR recording).
+SESSION_HR_COLUMNS = (
+    ("hr_avg", "FLOAT"),
+    ("hr_max", "INTEGER"),
+    ("hr_min", "INTEGER"),
+    ("hr_duration_seconds", "INTEGER"),
+    ("hr_zones_json", "JSON"),
+    ("hrv_rmssd_ms", "FLOAT"),
+    ("hr_source", "VARCHAR"),
+    ("hr_device_name", "VARCHAR"),
+    ("hr_max_hr", "INTEGER"),
+    ("hr_recorded_at", "DATETIME"),
+)
+
+
+def ensure_session_hr_columns(engine: Engine) -> None:
+    """Add the nullable heart-rate columns to sessions if they are missing."""
+    if engine.dialect.name != "sqlite":
+        return
+    with engine.connect() as connection:
+        columns = _columns(connection, "sessions")
+        if not columns:
+            return
+        for name, sql_type in SESSION_HR_COLUMNS:
+            if name not in columns:
+                connection.exec_driver_sql(
+                    f"ALTER TABLE sessions ADD COLUMN {name} {sql_type}"
+                )
+        connection.commit()

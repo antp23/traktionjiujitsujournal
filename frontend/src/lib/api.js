@@ -60,6 +60,11 @@ export const updateSession = (id, data) => api.put(`/sessions/${id}`, data);
 export const deleteSession = (id) => api.delete(`/sessions/${id}`);
 export const getSessionStats = () => api.get("/sessions/stats/summary");
 
+// Session heart rate (Bluetooth HR monitor, e.g. Whoop 4.0 broadcast)
+export const getSessionHeartRate = (id) => api.get(`/sessions/${id}/heart-rate`);
+export const saveSessionHeartRate = (id, data) => api.put(`/sessions/${id}/heart-rate`, data);
+export const clearSessionHeartRate = (id) => api.delete(`/sessions/${id}/heart-rate`);
+
 // Techniques
 export const getTechniques = (params) => api.get("/techniques", { params });
 export const getTechnique = (id) => api.get(`/techniques/${id}`);

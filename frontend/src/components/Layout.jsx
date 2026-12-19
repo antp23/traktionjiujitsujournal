@@ -28,7 +28,7 @@ const nav = [
   { to: "/goals", label: "Goals", icon: Target },
   { to: "/notes", label: "Notes", icon: StickyNote },
   { to: "/inbox", label: "Coach Inbox", icon: Inbox },
-  { to: "/recovery", label: "Recovery", icon: HeartPulse },
+  { to: "/heart-rate", label: "Heart Rate", icon: HeartPulse },
 ];
 
 function BeltMark({ rank }) {
